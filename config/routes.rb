@@ -77,6 +77,7 @@ Rails.application.routes.draw do
   get "docs" => "docs#show", as: :docs
   get "account" => "accounts#show", as: :account
   patch "account" => "accounts#update"
+  post "account/refresh_from_hca" => "accounts#refresh_from_hca", as: :refresh_account_from_hca
   get "shop" => "shop#index", as: :shop
   get "shop/items/:id" => "shop#show", as: :shop_item
   resources :orders, only: %i[index create]
