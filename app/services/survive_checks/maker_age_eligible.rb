@@ -9,7 +9,7 @@ module SurviveChecks
 
     def call
       birthday = maker.birthday
-      return fail!("There is no date of birth on file, so eligibility cannot be confirmed.") if birthday.blank?
+      return fail!("We don't have your date of birth yet. Add it on your Account page.") if birthday.blank?
 
       age = age_on(birthday, context.decided_on)
       return fail!("The maker was #{age} at review, under the #{MIN_AGE} floor for this programme.") if age < MIN_AGE

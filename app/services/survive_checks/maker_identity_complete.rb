@@ -20,7 +20,8 @@ module SurviveChecks
       missing = REQUIRED.filter_map { |field, label| label if maker.public_send(field).blank? }
       return pass("Everything a grant needs is on file.") if missing.empty?
 
-      fail!("Hack Club Auth is missing your #{missing.to_sentence}. Grants and swag cannot ship without it.")
+      fail!("We don't have your #{missing.to_sentence} yet. Add #{missing.one? ? "it" : "them"} on your Account page, " \
+        "or at auth.hackclub.com and then press \"Pull from Hack Club Auth\" below.")
     end
   end
 end

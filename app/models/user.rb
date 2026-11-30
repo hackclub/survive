@@ -101,6 +101,9 @@ class User < ApplicationRecord
     birthday_val = Date.parse(identity["birthday"].to_s) rescue nil
 
     attrs = {
+      first_name: identity["first_name"].presence,
+      last_name: identity["last_name"].presence,
+      slack_id: identity["slack_id"].presence,
       address_line1: pick(addr, %w[line_1 address_line_1 address_line1 line1 street]).presence,
       address_line2: pick(addr, %w[line_2 address_line_2 address_line2 line2]).presence,
       city: pick(addr, %w[city locality]).presence,
@@ -112,6 +115,16 @@ class User < ApplicationRecord
     }.compact
 
     update!(attrs) if attrs.any?
+  end
+
+  # Pulls the latest details from Hack Club Auth with the token from their last sign-in.
+  # Returns false if the token no longer works, so they need to sign in again.
+  def refresh_from_hca!
+    identity = HcaService.identity(hca_token.to_s) if hca_token.present?
+    return false if identity.blank?
+
+    apply_hca_identity(identity)
+    true
   end
 
   def ban!(actor, reason:)

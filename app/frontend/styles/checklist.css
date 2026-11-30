@@ -96,6 +96,19 @@
   color: var(--ink-soft);
 }
 
+.checklist__unsaved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--ember);
+  background: var(--ember-50);
+}
+
 .checklist__gate {
   display: flex;
   align-items: center;

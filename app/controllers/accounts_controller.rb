@@ -9,6 +9,9 @@ class AccountsController < ApplicationController
     render inertia: "Account/Show", props: props_for(current_user)
   end
 
+  rate_limit to: 5, within: 1.minute, only: :refresh_from_hca,
+    with: -> { redirect_back fallback_location: account_path, alert: "Give it a minute and try again." }
+
   def update
     authorize current_user, :update?, policy_class: AccountPolicy
 
@@ -16,6 +19,17 @@ class AccountsController < ApplicationController
       redirect_to account_path, notice: "Saved your details."
     else
       redirect_to account_path, inertia: { errors: current_user.errors.messages }
+    end
+  end
+
+  def refresh_from_hca
+    authorize current_user, :update?, policy_class: AccountPolicy
+
+    if current_user.refresh_from_hca!
+      redirect_back fallback_location: account_path, notice: "Pulled your latest details from Hack Club Auth."
+    else
+      redirect_back fallback_location: account_path,
+        alert: "Couldn't reach Hack Club Auth with your sign-in. Sign out and back in, and your details will update."
     end
   end
 
