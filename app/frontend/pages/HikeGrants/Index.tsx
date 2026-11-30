@@ -6,7 +6,7 @@ import { HikeMap } from "../../components/HikeMap"
 import { AppShell } from "../../components/AppShell"
 import type { SharedProps } from "../../types"
 
-type Participant = { id: number; name: string; allocationCents: number; userId: number }
+type Participant = { id: number; name: string; allocationCents: number | null; userId: number }
 type JoinRequest = { id: number; name: string }
 type Wood = { woodNeeded: number; woodRaised: number; myWood: number }
 type Item = { id: number; label: string; amountCents: number; reason: string }
@@ -177,7 +177,7 @@ export default function Index({ grants, publicHikes, mapHikes, needsWood, costKi
             {g.items.length > 0 && <ul style={{ marginTop: "var(--sp-3)", display: "grid", gap: "var(--sp-1)", paddingLeft: 0, listStyle: "none" }}>{g.items.map(item => <li key={item.id} className="u-sm"><strong>{item.label}</strong> · {money(item.amountCents)}<div className="u-xs u-faint">{item.reason}</div></li>)}</ul>}
             <div style={{ marginTop: "var(--sp-3)" }}>{g.status === "pending" || g.status === "approved" ? <ChipIn id={g.id} hike={g} spendable={spendable} allowWithdraw={g.status === "pending"} /> : <WoodBar hike={g} />}</div>
             {g.contributors.length > 0 && <p className="u-xs u-faint" style={{ marginTop: "var(--sp-2)" }}>Paid by {g.contributors.map(c => `${c.name} (${c.wood})`).join(", ")}</p>}
-            <div style={{ overflowX: "auto", marginTop: "var(--sp-3)" }}><table className="data-table"><thead><tr><th>Hiker</th><th>Their share</th></tr></thead><tbody>{g.participants.map(p => <tr key={p.id}><td><strong>{p.name}</strong></td><td>{money(p.allocationCents)}</td></tr>)}</tbody></table></div>
+            {g.participants.length > 0 ? <div style={{ overflowX: "auto", marginTop: "var(--sp-3)" }}><table className="data-table"><thead><tr><th>Hiker</th><th>{g.isOrganiser ? "Their share" : "Share"}</th></tr></thead><tbody>{g.participants.map(p => <tr key={p.id}><td><strong>{p.name}</strong></td><td>{p.allocationCents == null ? <span className="u-faint">-</span> : money(p.allocationCents)}</td></tr>)}</tbody></table></div> : g.myMembership === "pending" && <p className="u-xs u-faint" style={{ marginTop: "var(--sp-3)" }}>You'll see who's going once the organiser approves your request.</p>}
             {g.isOrganiser && g.joinRequests.length > 0 && <section className="card" style={{ marginTop: "var(--sp-3)", padding: "var(--sp-3)", display: "grid", gap: "var(--sp-2)" }}>
               <h4 className="u-h3">Join requests ({g.joinRequests.length})</h4>
               {g.joinRequests.map(request => <div key={request.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--sp-2)", flexWrap: "wrap" }}>

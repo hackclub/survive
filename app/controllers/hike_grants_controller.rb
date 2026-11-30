@@ -203,21 +203,31 @@ class HikeGrantsController < ApplicationController
       items: grant.items.map { |item| { id: item.id, label: item.label, reason: item.reason } } }.merge(wood_props(grant))
   end
 
+  # What each person sees about the hikers on a hike:
+  # - organiser: everyone going, everyone's share, and join requests
+  # - approved member: the names of who's going and their own share only
+  # - someone with a pending request: nothing about the other hikers yet
   def serialize_private(grant)
-    participants = grant.participants.going.includes(:user).map do |p|
-      { id: p.id, name: p.user.display_name, allocationCents: p.allocation_cents, userId: p.user_id }
-    end
-    requests = grant.participants.join_requests.includes(:user).map do |p|
-      { id: p.id, name: p.user.display_name }
-    end
+    organiser = grant.created_by_id == current_user.id
     my_membership = grant.participants.find_by(user_id: current_user.id)
+    member = organiser || my_membership&.membership_approved?
+
+    participants = if member
+      grant.participants.going.includes(:user).map do |p|
+        { id: p.id, name: p.user.display_name, userId: p.user_id,
+          allocationCents: organiser || p.user_id == current_user.id ? p.allocation_cents : nil }
+      end
+    else
+      []
+    end
+    requests = organiser ? grant.participants.join_requests.includes(:user).map { |p| { id: p.id, name: p.user.display_name } } : []
     { id: grant.id, name: grant.name, trail: grant.trail, region: grant.region,
       meetingPoint: grant.meeting_point, startsAt: grant.starts_at.strftime("%b %d, %Y · %H:%M"),
       budgetCents: grant.budget_cents, items: serialize_items(grant), status: grant.status, visibility: grant.visibility,
       latitude: grant.latitude&.to_f, longitude: grant.longitude&.to_f,
-      isOrganiser: grant.created_by_id == current_user.id, decisionReason: grant.decision_reason,
+      isOrganiser: organiser, decisionReason: grant.decision_reason,
       participants: participants, joinRequests: requests,
-      myMembership: my_membership&.membership_status, contributors: contributors(grant) }.merge(wood_props(grant))
+      myMembership: my_membership&.membership_status, contributors: member ? contributors(grant) : [] }.merge(wood_props(grant))
   end
 
   def contributors(grant)
