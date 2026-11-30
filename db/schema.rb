@@ -129,6 +129,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_093000) do
     t.index ["status"], name: "index_final_reviews_on_status"
   end
 
+  create_table "gallery_images", force: :cascade do |t|
+    t.string "caption"
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id", null: false
+    t.string "placement", default: "both", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_gallery_images_on_created_by_id"
+    t.index ["placement"], name: "index_gallery_images_on_placement"
+  end
+
   create_table "hackatime_daily_totals", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.date "day", null: false
@@ -179,12 +190,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_093000) do
     t.string "hcb_grant_url"
     t.bigint "hike_grant_id", null: false
     t.datetime "issued_at"
+    t.integer "membership_status", default: 1, null: false
     t.text "notes"
     t.integer "status", default: 0, null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.integer "wood_cost", default: 0, null: false
-    t.integer "membership_status", default: 1, null: false
     t.index ["hike_grant_id", "membership_status"], name: "index_hike_participants_on_grant_and_membership"
     t.index ["hike_grant_id", "user_id"], name: "index_hike_grant_participants_on_grant_and_user", unique: true
     t.index ["hike_grant_id"], name: "index_hike_grant_participants_on_hike_grant_id"
@@ -197,6 +208,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_093000) do
     t.datetime "created_at", null: false
     t.bigint "created_by_id", null: false
     t.text "decision_reason"
+    t.decimal "latitude", precision: 10, scale: 7
+    t.decimal "longitude", precision: 10, scale: 7
     t.string "meeting_point", null: false
     t.string "name", null: false
     t.text "notes"
@@ -210,8 +223,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_093000) do
     t.datetime "updated_at", null: false
     t.integer "visibility", default: 0, null: false
     t.integer "wood_needed", default: 0, null: false
-    t.decimal "latitude", precision: 10, scale: 7
-    t.decimal "longitude", precision: 10, scale: 7
     t.index ["created_by_id"], name: "index_hike_grants_on_created_by_id"
     t.index ["reviewed_by_id"], name: "index_hike_grants_on_reviewed_by_id"
     t.index ["status"], name: "index_hike_grants_on_status"
@@ -347,8 +358,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_093000) do
     t.datetime "created_at", null: false
     t.string "event_key", null: false
     t.datetime "sent_at"
-    t.bigint "user_id", null: false
     t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
     t.index ["user_id", "event_key"], name: "index_slack_notifications_on_user_id_and_event_key", unique: true
     t.index ["user_id"], name: "index_slack_notifications_on_user_id"
   end
@@ -551,6 +562,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_093000) do
   add_foreign_key "final_reviews", "reviews"
   add_foreign_key "final_reviews", "users", column: "claimed_by_id"
   add_foreign_key "final_reviews", "users", column: "reviewer_id"
+  add_foreign_key "gallery_images", "users", column: "created_by_id"
   add_foreign_key "hackatime_daily_totals", "users"
   add_foreign_key "hackatime_projects", "projects"
   add_foreign_key "hackatime_projects", "users"

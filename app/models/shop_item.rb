@@ -1,8 +1,11 @@
 class ShopItem < ApplicationRecord
   DEFAULT_REGION = "default".freeze
 
+  include StripsImageMetadata
+  strips_image_metadata :image
+
   has_one_attached :image do |attachable|
-    attachable.variant :card, resize_to_limit: [ 1200, 900 ], format: :webp, saver: { quality: 80 }, preprocessed: true
+    attachable.variant :card, resize_to_limit: [ 1200, 900 ], format: :webp, saver: { quality: 80, strip: true }, preprocessed: true
   end
   has_many :shop_item_regions, dependent: :destroy
   has_many :orders, dependent: :nullify

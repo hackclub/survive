@@ -5,11 +5,19 @@ class HikeGrantsController < ApplicationController
   before_action :set_owned_grant_for_membership, only: %i[approve_join decline_join]
 
   allow_unauthenticated_access only: :index
+  # Adding people by email tells you whether an email has an account, so keep it slow.
+  rate_limit to: 10, within: 10.minutes, only: %i[create add_participants],
+    with: -> { redirect_to hike_grants_path, alert: "Too many tries. Give it a few minutes." }
+
+  # Roughly 11 km. Enough to show the area on the map without pinpointing a meetup of teens.
+  PUBLIC_COORDINATE_PRECISION = 1
 
   def index
     public_hikes = HikeGrant.visibility_public.where(status: %i[approved paid], starts_at: Time.current..)
       .includes(:created_by, :participants, :contributions).recent
-    map_hikes = HikeGrant.visibility_public.where(status: %i[pending approved paid], starts_at: Time.current..)
+    # Signed-out visitors only see approved hikes, and never where or with whom (see #serialize_map).
+    map_statuses = current_user ? %i[pending approved paid] : %i[approved paid]
+    map_hikes = HikeGrant.visibility_public.where(status: map_statuses, starts_at: Time.current..)
       .includes(:created_by).recent
     needs_wood = current_user ? HikeGrant.visibility_public.where(status: :pending, starts_at: Time.current..)
       .includes(:created_by, :items, :contributions).order(:starts_at) : HikeGrant.none
@@ -168,9 +176,9 @@ class HikeGrantsController < ApplicationController
   def serialize_public(grant)
     mine = current_user ? grant.participants.find { |p| p.user_id == current_user.id } : nil
     { id: grant.id, name: grant.name, trail: grant.trail, region: grant.region,
-      meetingPoint: grant.meeting_point, startsAt: grant.starts_at.strftime("%b %d, %Y · %H:%M"),
-      organiser: grant.created_by.display_name, participantCount: grant.participants.going.size,
-      latitude: grant.latitude&.to_f, longitude: grant.longitude&.to_f,
+      meetingPoint: current_user ? grant.meeting_point : nil, startsAt: grant.starts_at.strftime("%b %d, %Y · %H:%M"),
+      organiser: current_user ? grant.created_by.display_name : nil, participantCount: grant.participants.going.size,
+      latitude: coordinate(grant.latitude), longitude: coordinate(grant.longitude),
       joined: mine&.membership_approved? || false, joinPending: mine&.membership_pending? || false,
       joinable: (mine.nil? || mine.membership_left? || mine.membership_declined?) && grant.approved? && !grant.participants.issued.exists?, status: grant.status }.merge(wood_props(grant))
   end
@@ -178,7 +186,14 @@ class HikeGrantsController < ApplicationController
   def serialize_map(grant)
     { id: grant.id, name: grant.name, trail: grant.trail, region: grant.region,
       startsAt: grant.starts_at.strftime("%b %d, %Y · %H:%M"),
-      latitude: grant.latitude&.to_f, longitude: grant.longitude&.to_f, status: grant.status }
+      latitude: coordinate(grant.latitude), longitude: coordinate(grant.longitude), status: grant.status }
+  end
+
+  # Exact pins for signed-in makers; only the rough area for anyone else on the internet.
+  def coordinate(value)
+    return nil if value.nil?
+
+    current_user ? value.to_f : value.to_f.round(PUBLIC_COORDINATE_PRECISION)
   end
 
   def serialize_needs_wood(grant)
@@ -190,10 +205,10 @@ class HikeGrantsController < ApplicationController
 
   def serialize_private(grant)
     participants = grant.participants.going.includes(:user).map do |p|
-      { id: p.id, name: p.user.display_name, email: p.user.email, allocationCents: p.allocation_cents, userId: p.user_id }
+      { id: p.id, name: p.user.display_name, allocationCents: p.allocation_cents, userId: p.user_id }
     end
     requests = grant.participants.join_requests.includes(:user).map do |p|
-      { id: p.id, name: p.user.display_name, email: p.user.email }
+      { id: p.id, name: p.user.display_name }
     end
     my_membership = grant.participants.find_by(user_id: current_user.id)
     { id: grant.id, name: grant.name, trail: grant.trail, region: grant.region,
