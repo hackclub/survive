@@ -111,6 +111,7 @@ class ProjectsController < ApplicationController
 
   def checks_for(project)
     return SurviveCheckService.cached_run(project: project) if policy(project).submit_for_review?
+    return nil unless project.user_id == current_user.id || current_user.reviewer?
 
     project.latest_review&.checks
   end

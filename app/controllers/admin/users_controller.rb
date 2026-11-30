@@ -18,6 +18,9 @@ class Admin::UsersController < ApplicationController
     authorize user
 
     roles = Array(params[:roles]).map(&:to_s) & User::ROLES
+    unless current_user.can_set_roles?(user, roles)
+      return redirect_to(admin_users_path(q: params[:q]), alert: "Only a superadmin can change admin roles.")
+    end
     user.update!(roles: roles)
     audit!("user.roles_changed", target: user, metadata: { roles: roles })
 

@@ -2,6 +2,7 @@ class User < ApplicationRecord
   class AuthenticationError < StandardError; end
 
   ROLES = %w[reviewer fraud fulfiller admin superadmin].freeze
+  PRIVILEGED_ROLES = %w[admin superadmin].freeze
 
   encrypts :hca_token
   encrypts :hackatime_token
@@ -179,6 +180,14 @@ class User < ApplicationRecord
 
   def admin?
     roles.include?("admin") || superadmin?
+  end
+
+  # Admins manage reviewer, fraud and fulfiller roles. Only superadmins can give or take
+  # admin and superadmin, so an admin can't promote themselves or demote a superadmin.
+  def can_set_roles?(target, new_roles)
+    return true if superadmin?
+
+    (Array(new_roles) & PRIVILEGED_ROLES).sort == (target.roles & PRIVILEGED_ROLES).sort
   end
 
   def superadmin?

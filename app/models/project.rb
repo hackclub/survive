@@ -16,9 +16,12 @@ class Project < ApplicationRecord
   has_many :hackatime_projects, dependent: :nullify
   has_many :project_events, dependent: :destroy
   has_many :reviews, -> { order(:round) }, inverse_of: :project, dependent: :destroy
+  include StripsImageMetadata
+  strips_image_metadata :banner
+
   has_one_attached :banner do |attachable|
     # Banners can be 5 MB originals. Pages show this resized copy, made in a background job on upload.
-    attachable.variant :card, resize_to_limit: [ 1200, 900 ], format: :webp, saver: { quality: 80 }, preprocessed: true
+    attachable.variant :card, resize_to_limit: [ 1200, 900 ], format: :webp, saver: { quality: 80, strip: true }, preprocessed: true
   end
 
   BANNER_CONTENT_TYPES = %w[image/png image/jpeg image/webp image/gif].freeze

@@ -1,7 +1,10 @@
 class GalleryImage < ApplicationRecord
   belongs_to :created_by, class_name: "User"
+  include StripsImageMetadata
+  strips_image_metadata :image
+
   has_one_attached :image do |attachable|
-    attachable.variant :carousel, resize_to_limit: [ 1800, 1100 ], format: :webp, saver: { quality: 82 }, preprocessed: true
+    attachable.variant :carousel, resize_to_limit: [ 1800, 1100 ], format: :webp, saver: { quality: 82, strip: true }, preprocessed: true
   end
 
   enum :placement, { landing: "landing", hikes: "hikes", both: "both" }

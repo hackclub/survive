@@ -18,13 +18,12 @@ class ProjectBannerTest < ActiveSupport::TestCase
     assert_match %r{\A/rails/active_storage/representations/redirect/}, @project.banner_url
   end
 
-  test "on a public bucket, the original is linked directly until the card copy exists" do
+  test "on a public bucket, the original is never linked, even before the card copy exists" do
     make_service_public
 
     url = @project.banner_url
 
-    assert_no_match REDIRECT, url
-    assert_equal @project.banner.url, url
+    assert_match %r{\A/rails/active_storage/representations/redirect/}, url
   end
 
   test "on a public bucket, the card copy is linked directly once it exists" do
@@ -47,9 +46,10 @@ class ProjectBannerTest < ActiveSupport::TestCase
   test "shop item images use the same direct links" do
     item = build_item
     item.image.attach(io: file_fixture("banner.webp").open, filename: "item.webp", content_type: "image/webp")
+    card = item.image.variant(:card).processed
     make_service_public
 
-    assert_equal item.image.url, item.image_url
+    assert_equal card.url, ShopItem.find(item.id).image_url
   end
 
   private
