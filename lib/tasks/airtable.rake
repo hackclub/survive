@@ -1,10 +1,12 @@
 namespace :airtable do
-  desc "Push approved reviews with no Airtable record. DRY_RUN=1 prints payloads only, REVIEW_ID=n re-pushes one review."
+  desc "Push approved reviews with no Airtable record. DRY_RUN=1 prints payloads only, REVIEW_ID=n re-pushes one review, RESYNC=1 re-pushes every approved review."
   task backfill: :environment do
     dry_run = ENV["DRY_RUN"].present?
 
     reviews = if ENV["REVIEW_ID"].present?
       Review.where(id: ENV["REVIEW_ID"])
+    elsif ENV["RESYNC"].present?
+      Review.approved
     else
       Review.approved.where(airtable_record_id: nil)
     end
