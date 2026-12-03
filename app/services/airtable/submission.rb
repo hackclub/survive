@@ -2,7 +2,6 @@ module Airtable
   # Maps an approved review onto the Hack Club YSWS "Project Submission" template.
   # Only writable input fields belong here: never formula, "Automation - *" or "Loops - *" fields.
   class Submission
-    ARI_APP_URL = "https://ari.hackclub.com".freeze
     TEST_BANNER = "TEST SUBMISSION, not a real project. Do not submit to Unified YSWS; delete this row after checking.".freeze
 
     def self.fields(review)
@@ -34,11 +33,8 @@ module Airtable
         "Country" => maker.country,
         "ZIP / Postal Code" => maker.postal_code,
         "Birthday" => maker.birthday&.iso8601,
-        "Optional - Override Hours Spent" => hours,
-        "Optional - Override Hours Spent Justification" => hours_justification,
-        "Justification - Hackatime Project Name(s) + Date Range(s)" => hackatime_justification,
-        "Justification - Submitter Hackatime ID" => maker.hackatime_uid
-      }.compact_blank
+        "Optional - Override Hours Spent" => hours
+      }.compact_blank.merge(justification_fields)
     end
 
     def hours
@@ -63,45 +59,83 @@ module Airtable
       match && match[1]
     end
 
+    # Ari's per-ship justification (hackclub/ari outbound docs) goes into the matching template boxes.
+    # "Optional - Override Hours Spent Justification" stays empty on purpose: anything in it replaces
+    # every Justification box, so Airtable's unified justification is built from the boxes below.
+    # Every key is always sent, blank as nil, so a resend clears anything that no longer applies.
+    def justification_fields
+      {
+        "Optional - Override Hours Spent Justification" => nil,
+        "Justification - Hackatime Project Name(s) + Date Range(s)" => ari_text("hackatime_projects") || hackatime_fallback,
+        "Justification - Submitter Hackatime ID" => ari_text("hackatime_user_id") || maker.hackatime_uid.presence,
+        "Justification - Lapse Links, comma-separated" => ari_text("lapse_links"),
+        "Justification - Specific Technical Features" => ari_text("technical_features"),
+        "Justification - Deflation Justification" => deflation,
+        "Justification - Additional Justification" => additional
+      }
+    end
+
+    def ari_justification
+      value = review.justification
+      value = JSON.parse(value) if value.is_a?(String)
+      value.is_a?(Hash) ? value : {}
+    rescue JSON::ParserError
+      {}
+    end
+
+    def ari_text(key)
+      ari_justification[key].to_s.strip.presence
+    end
+
     def hackatime_names
       project.hackatime_projects.order(:name).pluck(:name)
     end
 
-    def hackatime_justification
+    # Same "name M/D/YYYY-M/D/YYYY" shape Ari and the template use, for reviews Ari sent without it.
+    def hackatime_fallback
       names = hackatime_names
       return nil if names.empty?
 
-      approved_on = (review.decided_at || Time.current).to_date
-      "#{names.join(', ')} (tracked #{project.created_at.to_date.iso8601} to #{approved_on.iso8601})"
+      from = project.created_at.to_date
+      to = (review.decided_at || Time.current).to_date
+      names.map { |name| "#{name} #{us_date(from)}-#{us_date(to)}" }.join(", ")
     end
 
-    def hours_justification
-      return nil if hours.nil?
+    def us_date(date)
+      "#{date.month}/#{date.day}/#{date.year}"
+    end
 
+    def deflation
+      lines = [ ari_text("deflation_reason") ]
+      if review.final_review&.deducted?
+        lines << "Final review took off a further #{review.final_review.deduction_minutes} minutes."
+      end
+      lines.compact.join("\n\n").presence
+    end
+
+    # Older Ari reviews sent these instead of technical_features; keep them rather than drop them.
+    LEGACY_KEYS = {
+      "additional_justification" => nil,
+      "hours_reasoning" => "Hours reasoning",
+      "time_evidence" => "Time evidence",
+      "supporting_evidence" => "Supporting evidence"
+    }.freeze
+
+    def additional
       lines = []
       lines << TEST_BANNER if review.test_submission?
       lines << "Approved in Ari by #{reviewer} for #{format('%.2f', hours)} hours" \
-        "#{" (#{review.round.ordinalize} ship)" if review.round > 1}."
-      names = hackatime_names
-      lines << "Hackatime project#{'s' unless names.one?}: #{names.join(', ')}." if names.any?
-      if review.final_review&.deducted?
-        lines << "Includes a #{review.final_review.deduction_minutes} minute deduction from final review."
+        "#{" (#{review.round.ordinalize} ship)" if review.round > 1}." if hours
+      LEGACY_KEYS.each do |key, label|
+        text = ari_text(key)
+        lines << (label ? "#{label}: #{text}" : text) if text
       end
-      lines << "Ari review: #{ari_link}" if ari_link
-      lines.join("\n")
+      lines.join("\n\n").presence
     end
 
     def reviewer
       review.ari_reviewer_email.presence ||
         (review.ari_reviewer_slack_id.present? ? "Slack #{review.ari_reviewer_slack_id}" : "the Ari review team")
-    end
-
-    def ari_link
-      program = Ari::Config.program_id
-      return nil if program.blank?
-
-      link = "#{ARI_APP_URL}/p/#{program}"
-      review.ari_ship_id.present? ? "#{link} (ship #{review.ari_ship_id})" : link
     end
   end
 end

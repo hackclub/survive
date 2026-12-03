@@ -57,12 +57,42 @@ class Airtable::SyncTest < ActiveSupport::TestCase
     assert_equal "N1 1AA", fields["ZIP / Postal Code"]
     assert_equal 5.5, fields["Optional - Override Hours Spent"]
     assert_equal "42", fields["Justification - Submitter Hackatime ID"]
-    assert_includes fields["Optional - Override Hours Spent Justification"], "reviewer@example.test"
-    assert_includes fields["Optional - Override Hours Spent Justification"], "5.50 hours"
-    assert_includes fields["Optional - Override Hours Spent Justification"], "https://ari.hackclub.com/p/prog_test"
+    assert fields.key?("Optional - Override Hours Spent Justification")
+    assert_nil fields["Optional - Override Hours Spent Justification"], "filling this would replace every Justification box"
+    assert_includes fields["Justification - Additional Justification"], "reviewer@example.test"
+    assert_includes fields["Justification - Additional Justification"], "5.50 hours"
+    refute_includes fields.values.join(" "), "ari.hackclub.com"
     assert_includes fields["Justification - Hackatime Project Name(s) + Date Range(s)"], "engine"
     assert fields.keys.none? { |key| key.start_with?("Automation", "Loops") }
     assert_not fields.key?("Address (Line 2)"), "blank values are left out"
+  end
+
+  test "Ari's justification parts land in their own template boxes" do
+    @review.update!(justification: {
+      "hackatime_projects" => "engine 10/1/2026-10/30/2026",
+      "hackatime_user_id" => "4821",
+      "lapse_links" => "https://lapse.example.test/a, https://lapse.example.test/b",
+      "technical_features" => "Custom 4-layer PCB",
+      "deflation_reason" => "Idle time removed.",
+      "hours_reasoning" => "Matches the commits"
+    })
+    fields = Airtable::Submission.fields(@review)
+
+    assert_equal "engine 10/1/2026-10/30/2026", fields["Justification - Hackatime Project Name(s) + Date Range(s)"]
+    assert_equal "4821", fields["Justification - Submitter Hackatime ID"]
+    assert_equal "https://lapse.example.test/a, https://lapse.example.test/b", fields["Justification - Lapse Links, comma-separated"]
+    assert_equal "Custom 4-layer PCB", fields["Justification - Specific Technical Features"]
+    assert_equal "Idle time removed.", fields["Justification - Deflation Justification"]
+    assert_includes fields["Justification - Additional Justification"], "Hours reasoning: Matches the commits"
+  end
+
+  test "without Ari's justification the Hackatime box falls back to Survive's own data in the template's format" do
+    @project.update_column(:created_at, Time.zone.local(2026, 10, 2))
+    fields = Airtable::Submission.fields(@review)
+
+    assert_equal "engine 10/2/2026-11/1/2026", fields["Justification - Hackatime Project Name(s) + Date Range(s)"]
+    assert_nil fields["Justification - Lapse Links, comma-separated"]
+    assert_nil fields["Justification - Deflation Justification"]
   end
 
   test "first sync creates a record and stores its id" do

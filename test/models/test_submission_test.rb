@@ -56,7 +56,7 @@ class TestSubmissionTest < ActiveSupport::TestCase
 
     fields = Airtable::Submission.fields(review)
     assert fields["Description"].start_with?("[#{Airtable::Submission::TEST_BANNER}]")
-    assert fields["Optional - Override Hours Spent Justification"].start_with?(Airtable::Submission::TEST_BANNER)
+    assert fields["Justification - Additional Justification"].start_with?(Airtable::Submission::TEST_BANNER)
   end
 
   test "only a superadmin can send a test, and only for their own project" do
