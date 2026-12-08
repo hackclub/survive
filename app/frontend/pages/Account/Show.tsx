@@ -1,4 +1,4 @@
-import { Head, Link, useForm, usePage } from "@inertiajs/react"
+import { Head, Link, router, useForm, usePage } from "@inertiajs/react"
 import { AppShell } from "../../components/AppShell"
 import { Status } from "../../components/Status"
 import { humanizeField } from "../../lib/format"
@@ -115,6 +115,17 @@ export default function Show({
               <h2 className="panel__title">Your details</h2>
               {incomplete && <Status tone="warn">Incomplete</Status>}
             </div>
+
+            <p className="u-xs u-soft" style={{ marginBottom: "var(--sp-3)" }}>
+              These come from Hack Club Auth when you sign in. Changed them there?{" "}
+              <button
+                className="btn btn--ghost btn--sm"
+                type="button"
+                onClick={() => router.post("/account/refresh_from_hca", {}, { preserveScroll: true })}
+              >
+                Pull from Hack Club Auth
+              </button>
+            </p>
 
             <div className="field-group">
             <div className="field">

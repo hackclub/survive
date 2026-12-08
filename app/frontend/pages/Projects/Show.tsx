@@ -49,8 +49,8 @@ export default function Show({
     banner: null as File | null,
   })
 
-  function save(event: React.FormEvent) {
-    event.preventDefault()
+  function save(event?: React.FormEvent) {
+    event?.preventDefault()
     form.patch(`/projects/${project.id}`)
   }
 
@@ -334,7 +334,32 @@ export default function Show({
 
         {can.submitForReview && checks && (
           <div className="field-group">
+            {form.isDirty && (
+              <div className="checklist__unsaved">
+                <p className="u-sm">You have changes that aren't saved yet. The checks below are from your last save.</p>
+                <button className="btn btn--primary btn--sm" type="button" disabled={form.processing} onClick={save}>
+                  {form.processing ? "Saving..." : "Save and re-check"}
+                </button>
+              </div>
+            )}
             <Checklist checks={checks} />
+            {checks.blocking.some((check) => check.key === "maker_identity_complete" || check.key === "maker_age_eligible") && (
+              <div className="checklist__unsaved">
+                <p className="u-sm">
+                  Missing details? Add them on{" "}
+                  <Link className="u-accent" href="/account">your Account page</Link>, or update{" "}
+                  <a className="u-accent" href="https://auth.hackclub.com" target="_blank" rel="noreferrer">Hack Club Auth</a>{" "}
+                  and pull them in here.
+                </p>
+                <button
+                  className="btn btn--ghost btn--sm"
+                  type="button"
+                  onClick={() => router.post("/account/refresh_from_hca", {}, { preserveScroll: true })}
+                >
+                  Pull from Hack Club Auth
+                </button>
+              </div>
+            )}
             <div className="checklist__gate">
               <p className="u-sm u-soft">
                 {checks.blocking.length === 0
@@ -344,7 +369,7 @@ export default function Show({
               <button
                 className="btn btn--primary"
                 type="button"
-                disabled={checks.blocking.length > 0}
+                disabled={checks.blocking.length > 0 || form.isDirty}
                 onClick={submitForReview}
               >
                 Submit for review
